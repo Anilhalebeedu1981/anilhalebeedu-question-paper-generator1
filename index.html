@@ -1,0 +1,303 @@
+
+<!DOCTYPE html>
+<html lang="kn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಜನರೇಟರ್</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:"Noto Sans Kannada",Arial,sans-serif;background:#f1f5f9;margin:0;color:#1e293b}
+.container{max-width:900px;margin:25px auto;padding:20px}
+header{background:linear-gradient(120deg,#155e75,#15803d);color:white;padding:25px;border-radius:15px;text-align:center}
+header h1{margin:0 0 8px;font-size:27px}
+header p{margin:0}
+.panel{background:white;margin-top:20px;padding:22px;border-radius:14px;box-shadow:0 3px 12px #00000012}
+label{display:block;font-weight:bold;margin:13px 0 6px}
+select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;background:white}
+button{border:0;border-radius:8px;padding:12px 18px;margin:8px 5px 0 0;font-size:15px;font-weight:bold;cursor:pointer;background:#0f766e;color:white}
+button:hover{opacity:.9}
+.secondary{background:#2563eb}
+.warning{color:#b45309;background:#fffbeb;padding:12px;border-radius:8px;margin-top:12px}
+#paperArea{display:none}
+.paper{background:white;padding:30px;margin-top:20px;border:1px solid #ddd}
+.paper h2,.paper h3{text-align:center}
+.paper .meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.question{margin:15px 0;line-height:1.8}
+.options{margin-left:25px}
+.answer{margin:12px 0;line-height:1.8}
+@media print{
+ body{background:white}
+ body *{visibility:hidden}
+ #printArea,#printArea *{visibility:visible}
+ #printArea{position:absolute;left:0;top:0;width:100%;padding:15px}
+ .no-print{display:none!important}
+ .paper{border:0;margin:0;padding:10px}
+}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಜನರೇಟರ್</h1>
+<p>ಶಿಕ್ಷಕರಿಗಾಗಿ ಸರಳ ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ತಯಾರಿಕಾ ವ್ಯವಸ್ಥೆ</p>
+</header>
+
+<div class="panel no-print">
+<h2>ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಸಿದ್ಧಪಡಿಸಿ</h2>
+
+<label>ತರಗತಿ ಆಯ್ಕೆಮಾಡಿ</label>
+<select id="classSelect"><option value="">ತರಗತಿ ಆಯ್ಕೆಮಾಡಿ</option></select>
+
+<label>ವಿಷಯ ಆಯ್ಕೆಮಾಡಿ</label>
+<select id="subjectSelect"><option value="">ವಿಷಯ ಆಯ್ಕೆಮಾಡಿ</option></select>
+
+<label>ಪಾಠ ಆಯ್ಕೆಮಾಡಿ</label>
+<select id="lessonSelect"><option value="">ಪಾಠ ಆಯ್ಕೆಮಾಡಿ</option></select>
+
+<label>ಪ್ರಶ್ನೆಪತ್ರಿಕೆಯ ಒಟ್ಟು ಅಂಕಗಳು</label>
+<select id="markSelect">
+<option value="10">10 ಅಂಕಗಳು</option>
+<option value="12">12 ಅಂಕಗಳು</option>
+<option value="15">15 ಅಂಕಗಳು</option>
+<option value="18">18 ಅಂಕಗಳು</option>
+<option value="20">20 ಅಂಕಗಳು</option>
+</select>
+
+<button onclick="generatePaper()">ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ರಚಿಸಿ</button>
+<div id="warning"></div>
+</div>
+
+<div id="paperArea" class="no-print">
+<div class="panel">
+<h2>ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಸಿದ್ಧವಾಗಿದೆ</h2>
+<button onclick="printPaper()">ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಮುದ್ರಿಸಿ</button>
+<button class="secondary" onclick="printAnswers()">ಉತ್ತರ ಸೂಚಿ ಮುದ್ರಿಸಿ</button>
+</div>
+</div>
+
+<div id="printArea"></div>
+</div>
+
+<script>
+const API_URL="https://script.google.com/macros/s/AKfycbyEmNG-WKyHw1F8r0oJlPVbbtU4paOpvZu4Hu6rwQcKEDw3NirE9vUid9CtKwtVjk81/exec";
+
+let allQuestions=[];
+let selectedQuestions=[];
+let answerQuestions=[];
+
+const plans={
+10:[["mcq",3,1],["fill",2,1],["one",3,1],["short",1,2]],
+12:[["mcq",3,1],["fill",3,1],["one",2,1],["short",2,2]],
+15:[["mcq",4,1],["fill",3,1],["one",4,1],["short",2,2]],
+18:[["mcq",5,1],["fill",4,1],["one",3,1],["short",3,2]],
+20:[["mcq",6,1],["fill",4,1],["one",4,1],["short",3,2]]
+};
+
+const headings={
+mcq:"I. ಸರಿಯಾದ ಉತ್ತರವನ್ನು ಆರಿಸಿ ಬರೆಯಿರಿ",
+fill:"II. ಖಾಲಿ ಬಿಟ್ಟ ಸ್ಥಳಗಳನ್ನು ಸೂಕ್ತ ಪದಗಳಿಂದ ತುಂಬಿರಿ",
+one:"III. ಒಂದು ವಾಕ್ಯದಲ್ಲಿ ಉತ್ತರಿಸಿ",
+short:"IV. ಎರಡು ಅಥವಾ ಮೂರು ವಾಕ್ಯಗಳಲ್ಲಿ ಉತ್ತರಿಸಿ"
+};
+
+function norm(s){
+ return String(s||"").toLowerCase().replace(/\s+/g," ").trim();
+}
+
+function get(q,keys,index){
+ if(Array.isArray(q)) return q[index]||"";
+ for(const key of keys){
+  if(q[key]!==undefined && q[key]!==null && q[key]!=="") return q[key];
+ }
+ const wanted=keys.map(norm);
+ const found=Object.keys(q).find(k=>wanted.includes(norm(k)));
+ return found?q[found]:"";
+}
+
+function value(q,field){
+ const fields={
+ cls:["ತರಗತಿ","class"],
+ subject:["ವಿಷಯ","subject"],
+ lesson:["ಪಾಠ","lesson"],
+ type:["ಪ್ರಶ್ನೆಯ ವಿಧ","ಪ್ರಶ್ನೆ ವಿಧ","ಪ್ರಶ್ನೆಯ ಪ್ರಕಾರ","question type","type"],
+ question:["ಪ್ರಶ್ನೆ","question"],
+ a:["ಆಯ್ಕೆ ಅ","ಆಯ್ಕೆ A","A","option A"],
+ b:["ಆಯ್ಕೆ ಆ","ಆಯ್ಕೆ B","B","option B"],
+ c:["ಆಯ್ಕೆ ಇ","ಆಯ್ಕೆ C","C","option C"],
+ d:["ಆಯ್ಕೆ ಈ","ಆಯ್ಕೆ D","D","option D"],
+ answer:["ಸರಿಯಾದ ಉತ್ತರ","ಉತ್ತರ","answer","correct answer"],
+ model:["ಮಾದರಿ ಉತ್ತರ","ಉತ್ತರ ಸೂಚಿ","model answer"],
+ marks:["ಅಂಕಗಳು","marks"],
+ instruction:["ಮುಖ್ಯ ಪ್ರಶ್ನೆ / ಸೂಚನೆ","ಸೂಚನೆ","instruction"]
+ };
+ return get(q,fields[field]||[],0);
+}
+
+function category(q){
+ const t=norm(value(q,"type"));
+ if(/mcq|multiple choice|ಬಹು\s*ಆಯ್ಕೆ|ಆಯ್ಕೆ\s*ಪ್ರಶ್ನೆ|ಸರಿಯಾದ\s*ಉತ್ತರ\s*ಆರಿಸಿ/.test(t)) return "mcq";
+ if(/fill|blank|ಖಾಲಿ|ಬಿಟ್ಟ\s*ಸ್ಥಳ|ಪದ\s*ತುಂಬಿ/.test(t)) return "fill";
+ if(/ಒಂದು\s*ವಾಕ್ಯ|one sentence|one word|ಒಂದು\s*ಪದ|ಏಕ\s*ವಾಕ್ಯ/.test(t)) return "one";
+ if(/ಎರಡು|ಮೂರು|2\s*[-–]\s*3|two|three|short answer|ಸಂಕ್ಷಿಪ್ತ/.test(t)) return "short";
+ if(value(q,"a") && value(q,"b")) return "mcq";
+ return "unknown";
+}
+
+async function loadQuestions(){
+ try{
+  const response=await fetch(API_URL);
+  if(!response.ok) throw new Error("ಪ್ರಶ್ನೆಗಳನ್ನು ಪಡೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ");
+  allQuestions=await response.json();
+  if(!Array.isArray(allQuestions)) throw new Error("ದತ್ತಾಂಶದ ಸ್ವರೂಪ ಸರಿಯಾಗಿಲ್ಲ");
+  populate("classSelect","cls");
+ }catch(e){
+  document.getElementById("warning").innerHTML=
+   '<div class="warning">ಪ್ರಶ್ನೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಮತ್ತು Google Sheets ಪ್ರಕಟಣೆ ಪರಿಶೀಲಿಸಿ.</div>';
+ }
+}
+
+function uniqueValues(field,filterFn){
+ return [...new Set(allQuestions.filter(filterFn||(()=>true))
+  .map(q=>String(value(q,field)||"").trim()).filter(Boolean))];
+}
+
+function fillSelect(id,items,placeholder){
+ const el=document.getElementById(id);
+ el.innerHTML='<option value="">'+placeholder+'</option>';
+ items.forEach(v=>{
+  const op=document.createElement("option");
+  op.value=v;op.textContent=v;el.appendChild(op);
+ });
+}
+
+function populate(id,field){
+ fillSelect(id,uniqueValues(field),"ಆಯ್ಕೆಮಾಡಿ");
+}
+
+document.getElementById("classSelect").addEventListener("change",()=>{
+ const c=document.getElementById("classSelect").value;
+ const qs=allQuestions.filter(q=>String(value(q,"cls"))===c);
+ fillSelect("subjectSelect",uniqueValues("subject",q=>qs.includes(q)),"ವಿಷಯ ಆಯ್ಕೆಮಾಡಿ");
+ fillSelect("lessonSelect",[],"ಮೊದಲು ವಿಷಯ ಆಯ್ಕೆಮಾಡಿ");
+});
+
+document.getElementById("subjectSelect").addEventListener("change",()=>{
+ const c=document.getElementById("classSelect").value;
+ const s=document.getElementById("subjectSelect").value;
+ const qs=allQuestions.filter(q=>String(value(q,"cls"))===c && String(value(q,"subject"))===s);
+ fillSelect("lessonSelect",uniqueValues("lesson",q=>qs.includes(q)),"ಪಾಠ ಆಯ್ಕೆಮಾಡಿ");
+});
+
+function generatePaper(){
+ const c=document.getElementById("classSelect").value;
+ const s=document.getElementById("subjectSelect").value;
+ const l=document.getElementById("lessonSelect").value;
+ const marks=document.getElementById("markSelect").value;
+ const warning=document.getElementById("warning");
+ warning.innerHTML="";
+ if(!c||!s||!l){
+  warning.innerHTML='<div class="warning">ದಯವಿಟ್ಟು ತರಗತಿ, ವಿಷಯ ಮತ್ತು ಪಾಠ ಆಯ್ಕೆಮಾಡಿ.</div>';
+  return;
+ }
+
+ const pool=allQuestions.filter(q=>
+  String(value(q,"cls"))===c &&
+  String(value(q,"subject"))===s &&
+  String(value(q,"lesson"))===l
+ );
+
+ const plan=plans[marks];
+ let chosen=[];
+ let shortage=[];
+
+ for(const [cat,count,eachMarks] of plan){
+  const available=pool.filter(q=>category(q)===cat);
+  if(available.length<count){
+   shortage.push(headings[cat]+" : ಬೇಕಾಗಿರುವುದು "+count+", ಲಭ್ಯವಿರುವುದು "+available.length);
+  }else{
+   chosen.push(...shuffle(available).slice(0,count).map(q=>({...q,_cat:cat,_marks:eachMarks})));
+  }
+ }
+
+ if(shortage.length){
+  warning.innerHTML='<div class="warning"><b>ಸಾಕಷ್ಟು ಪ್ರಶ್ನೆಗಳಿಲ್ಲ.</b><br>'+
+   shortage.join("<br>")+
+   '<br><br>ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ರಚಿಸಲಾಗಿಲ್ಲ. ಪ್ರಶ್ನೆ ಬ್ಯಾಂಕ್‌ನಲ್ಲಿ ಅಗತ್ಯ ಪ್ರಶ್ನೆಗಳನ್ನು ಸೇರಿಸಿ.</div>';
+  return;
+ }
+
+ selectedQuestions=chosen;
+ answerQuestions=chosen;
+ renderPaper(c,s,l,marks);
+ document.getElementById("paperArea").style.display="block";
+ document.getElementById("paperArea").scrollIntoView({behavior:"smooth"});
+}
+
+function shuffle(arr){
+ return [...arr].sort(()=>Math.random()-.5);
+}
+
+function esc(s){
+ return String(s||"").replace(/[&<>"']/g,m=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[m]));
+}
+
+function renderPaper(c,s,l,marks){
+ let html='<div class="paper"><h2>ಪ್ರಶ್ನೆಪತ್ರಿಕೆ</h2>'+
+ '<div class="meta"><span>ತರಗತಿ: '+esc(c)+'</span><span>ವಿಷಯ: '+esc(s)+'</span><span>ಪಾಠ: '+esc(l)+'</span></div>'+
+ '<p style="text-align:right">ಒಟ್ಟು ಅಂಕಗಳು: '+marks+'</p><hr>';
+
+ let index=0;
+ for(const cat of ["mcq","fill","one","short"]){
+  const qs=selectedQuestions.filter(q=>q._cat===cat);
+  if(!qs.length) continue;
+  html+='<h3>'+headings[cat]+'</h3>';
+  qs.forEach((q,i)=>{
+   index++;
+   html+='<div class="question"><b>'+index+'.</b> '+esc(value(q,"question"));
+   if(cat==="mcq"){
+    html+='<div class="options">';
+    ["a","b","c","d"].forEach((k,j)=>{
+     const v=value(q,k);
+     if(v) html+='<div>('+String.fromCharCode(65+j)+') '+esc(v)+'</div>';
+    });
+    html+='</div>';
+   }
+   html+='<div style="text-align:right">('+q._marks+' ಅಂಕಗಳು)</div></div>';
+  });
+ }
+ html+='</div>';
+ document.getElementById("printArea").innerHTML=html;
+}
+
+function printPaper(){
+ const area=document.getElementById("printArea");
+ const original=area.innerHTML;
+ area.innerHTML=original;
+ window.print();
+}
+
+function printAnswers(){
+ let html='<div class="paper"><h2>ಉತ್ತರ ಸೂಚಿ</h2>';
+ let index=0;
+ for(const cat of ["mcq","fill","one","short"]){
+  const qs=answerQuestions.filter(q=>q._cat===cat);
+  if(!qs.length) continue;
+  html+='<h3>'+headings[cat]+'</h3>';
+  qs.forEach(q=>{
+   index++;
+   const ans=value(q,"model")||value(q,"answer");
+   html+='<div class="answer"><b>'+index+'.</b> '+esc(ans||"ಉತ್ತರ ಲಭ್ಯವಿಲ್ಲ")+'</div>';
+  });
+ }
+ html+='</div>';
+ document.getElementById("printArea").innerHTML=html;
+ window.print();
+}
+
+loadQuestions();
+</script>
+</body>
+</html>
